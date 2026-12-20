@@ -40,6 +40,16 @@ pub fn pixel_to_point(
     Complex::new(center.re + x, center.im - y)
 }
 
+/// Turns an escape time into a gray level. Points in the set are black,
+/// points that escape quickly are white, and points that take longer to
+/// escape shade toward black near the boundary.
+pub fn shade(escape: Option<u32>, max_iter: u32) -> u8 {
+    match escape {
+        None => 0,
+        Some(n) => 255 - (n * 255 / max_iter) as u8,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,5 +102,21 @@ mod tests {
     fn center_shifts_the_view() {
         let p = pixel_to_point((0, 0), (4, 2), Complex::new(-0.5, 0.0), 4.0);
         assert_eq!(p, Complex::new(-2.0, 0.5));
+    }
+
+    #[test]
+    fn points_in_the_set_are_black() {
+        assert_eq!(shade(None, 100), 0);
+    }
+
+    #[test]
+    fn instant_escape_is_white() {
+        assert_eq!(shade(Some(0), 100), 255);
+    }
+
+    #[test]
+    fn escaping_points_are_never_black() {
+        // Even the slowest escape must differ from the set itself.
+        assert!(shade(Some(99), 100) > 0);
     }
 }
