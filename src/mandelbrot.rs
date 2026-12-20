@@ -50,6 +50,27 @@ pub fn shade(escape: Option<u32>, max_iter: u32) -> u8 {
     }
 }
 
+/// Renders the view into a grayscale buffer: one byte per pixel, rows from
+/// top to bottom, each row left to right.
+pub fn render(
+    image_size: (usize, usize),
+    center: Complex,
+    view_width: f64,
+    max_iter: u32,
+) -> Vec<u8> {
+    let (width, height) = image_size;
+    let mut pixels = vec![0u8; width * height];
+
+    for py in 0..height {
+        for px in 0..width {
+            let c = pixel_to_point((px, py), image_size, center, view_width);
+            pixels[py * width + px] = shade(escape_time(c, max_iter), max_iter);
+        }
+    }
+
+    pixels
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,5 +139,20 @@ mod tests {
     fn escaping_points_are_never_black() {
         // Even the slowest escape must differ from the set itself.
         assert!(shade(Some(99), 100) > 0);
+    }
+
+    #[test]
+    fn render_fills_every_pixel() {
+        let pixels = render((8, 4), Complex::new(0.0, 0.0), 4.0, 50);
+        assert_eq!(pixels.len(), 8 * 4);
+    }
+
+    #[test]
+    fn render_goes_left_to_right() {
+        // 2x1 image, 8 units wide: the left pixel lands on -2 (in the set),
+        // the right pixel lands on 2 (escapes).
+        let pixels = render((2, 1), Complex::new(0.0, 0.0), 8.0, 100);
+        assert_eq!(pixels[0], 0);
+        assert!(pixels[1] > 0);
     }
 }
