@@ -18,6 +18,28 @@ pub fn escape_time(c: Complex, max_iter: u32) -> Option<u32> {
     None
 }
 
+/// Maps a pixel to the complex number at the center of that pixel.
+///
+/// `center` is the point in the middle of the image, and `view_width` is how
+/// wide the image is in the complex plane. The vertical axis uses the same
+/// scale, so the image never stretches.
+pub fn pixel_to_point(
+    pixel: (usize, usize),
+    image_size: (usize, usize),
+    center: Complex,
+    view_width: f64,
+) -> Complex {
+    let (px, py) = pixel;
+    let (width, height) = image_size;
+    let scale = view_width / width as f64;
+
+    let x = (px as f64 + 0.5 - width as f64 / 2.0) * scale;
+    let y = (py as f64 + 0.5 - height as f64 / 2.0) * scale;
+
+    // Image rows grow downward, but the imaginary axis points up.
+    Complex::new(center.re + x, center.im - y)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -51,5 +73,24 @@ mod tests {
     fn far_point_escapes_immediately() {
         // z goes 0, (2+2i)  |z|² = 8 > 4 on the check at i = 1
         assert_eq!(escape_time(Complex::new(2.0, 2.0), MAX), Some(1));
+    }
+
+    #[test]
+    fn top_left_pixel_maps_to_upper_left() {
+        // 4x2 image, 4 units wide -> 1 unit per pixel
+        let p = pixel_to_point((0, 0), (4, 2), Complex::new(0.0, 0.0), 4.0);
+        assert_eq!(p, Complex::new(-1.5, 0.5));
+    }
+
+    #[test]
+    fn bottom_right_pixel_maps_to_lower_right() {
+        let p = pixel_to_point((3, 1), (4, 2), Complex::new(0.0, 0.0), 4.0);
+        assert_eq!(p, Complex::new(1.5, -0.5));
+    }
+
+    #[test]
+    fn center_shifts_the_view() {
+        let p = pixel_to_point((0, 0), (4, 2), Complex::new(-0.5, 0.0), 4.0);
+        assert_eq!(p, Complex::new(-2.0, 0.5));
     }
 }
