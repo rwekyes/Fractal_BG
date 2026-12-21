@@ -1,4 +1,5 @@
 use crate::complex::Complex;
+use crate::palette::Palette;
 
 /// Iterates z = z² + c, starting from z = 0.
 ///
@@ -40,31 +41,23 @@ pub fn pixel_to_point(
     Complex::new(center.re + x, center.im - y)
 }
 
-/// Turns an escape time into a gray level. Points in the set are black,
-/// points that escape quickly are white, and points that take longer to
-/// escape shade toward black near the boundary.
-pub fn shade(escape: Option<u32>, max_iter: u32) -> u8 {
-    match escape {
-        None => 0,
-        Some(n) => 255 - (n * 255 / max_iter) as u8,
-    }
-}
-
-/// Renders the view into a grayscale buffer: one byte per pixel, rows from
-/// top to bottom, each row left to right.
+/// Renders the view into an RGB buffer: three bytes per pixel, (red,
+/// green, blue), rows from top to bottom, each row left to right.
 pub fn render(
     image_size: (usize, usize),
     center: Complex,
     view_width: f64,
     max_iter: u32,
+    palette: &Palette,
 ) -> Vec<u8> {
     let (width, height) = image_size;
-    let mut pixels = vec![0u8; width * height];
+    let mut pixels = Vec::with_capacity(width * height * 3);
 
     for py in 0..height {
         for px in 0..width {
             let c = pixel_to_point((px, py), image_size, center, view_width);
-            pixels[py * width + px] = shade(escape_time(c, max_iter), max_iter);
+            let color = palette.color_for(escape_time(c, max_iter), max_iter);
+            pixels.extend_from_slice(&[color.r, color.g, color.b]);
         }
     }
 
@@ -74,6 +67,7 @@ pub fn render(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::palette::Rgb;
 
     const MAX: u32 = 1000;
 
@@ -125,34 +119,21 @@ mod tests {
         assert_eq!(p, Complex::new(-2.0, 0.5));
     }
 
-    #[test]
-    fn points_in_the_set_are_black() {
-        assert_eq!(shade(None, 100), 0);
+    fn white() -> Palette {
+        Palette::new(vec![Rgb::new(255, 255, 255)]).unwrap()
     }
-
-    #[test]
-    fn instant_escape_is_white() {
-        assert_eq!(shade(Some(0), 100), 255);
-    }
-
-    #[test]
-    fn escaping_points_are_never_black() {
-        // Even the slowest escape must differ from the set itself.
-        assert!(shade(Some(99), 100) > 0);
-    }
-
     #[test]
     fn render_fills_every_pixel() {
-        let pixels = render((8, 4), Complex::new(0.0, 0.0), 4.0, 50);
-        assert_eq!(pixels.len(), 8 * 4);
+        let pixels = render((8, 4), Complex::new(0.0, 0.0), 4.0, 50, &white());
+        assert_eq!(pixels.len(), 8 * 4 * 3);
     }
 
     #[test]
     fn render_goes_left_to_right() {
         // 2x1 image, 8 units wide: the left pixel lands on -2 (in the set),
         // the right pixel lands on 2 (escapes).
-        let pixels = render((2, 1), Complex::new(0.0, 0.0), 8.0, 100);
-        assert_eq!(pixels[0], 0);
-        assert!(pixels[1] > 0);
+        let pixels = render((2, 1), Complex::new(0.0, 0.0), 8.0, 100, &white());
+        assert_eq!(&pixels[0..3], &[0, 0, 0]);
+        assert_eq!(&pixels[3..6], &[255, 255, 255]);
     }
 }
