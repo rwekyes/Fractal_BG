@@ -36,6 +36,9 @@ pub struct Palette {
     stops: Vec<Rgb>,
 }
 
+/// The color for points inside the set.
+pub const INSIDE: Rgb = Rgb::new(0, 0, 0);
+
 impl Palette {
     pub fn new(stops: Vec<Rgb>) -> Result<Self, PaletteError> {
         if stops.is_empty() {
@@ -54,6 +57,16 @@ impl Palette {
         let pos = t.clamp(0.0, 1.0) * last as f64;
         let i = (pos as usize).min(last - 1);
         self.stops[i].lerp(self.stops[i + 1], pos - i as f64)
+    }
+
+    /// The color for an escape time from `escape_time`. Points that escape
+    /// at once get the first stop, points that take `max_iter` steps get
+    /// the last, and points inside the set get `INSIDE`.
+    pub fn color_for(&self, escape: Option<u32>, max_iter: u32) -> Rgb {
+        match escape {
+            None => INSIDE,
+            Some(n) => self.color_at(f64::from(n) / f64::from(max_iter)),
+        }
     }
 }
 
@@ -116,5 +129,19 @@ mod tests {
         let palette = reds();
         assert_eq!(palette.color_at(-1.0), Rgb::new(0, 0, 0));
         assert_eq!(palette.color_at(2.0), Rgb::new(200, 0, 0));
+    }
+
+    #[test]
+    fn points_in_the_set_get_the_inside_color() {
+        let white = Palette::new(vec![Rgb::new(255, 255, 255)]).unwrap();
+        assert_eq!(white.color_for(None, 100), INSIDE);
+    }
+
+    #[test]
+    fn escape_time_maps_across_the_palette() {
+        let palette = reds();
+        assert_eq!(palette.color_for(Some(0), 100), Rgb::new(0, 0, 0));
+        assert_eq!(palette.color_for(Some(50), 100), Rgb::new(100, 0, 0));
+        assert_eq!(palette.color_for(Some(100), 100), Rgb::new(200, 0, 0));
     }
 }
