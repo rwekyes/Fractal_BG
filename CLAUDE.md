@@ -45,17 +45,40 @@ so explanations should be about **Rust and git**, not the math.
 
 ## Status (last updated 2026-12-20)
 
-**Feature 1, "Print the Mandelbrot to a file", is done** and merged into
-`main` (`cdb95e3`). `cargo run --release` writes a 1920×1080 grayscale
-`mandelbrot.png` (ignored by git) using the `image` crate with only the
-`png` feature. There are 17 tests and all pass, and clippy and fmt are clean.
+Feature 1 ("Print the Mandelbrot to a file") is done and merged into `main`.
 
-**Next: feature 2, "Editable color palette".** Not started yet. Begin with a
-new `feature/<name>` branch off `main`. `shade` is the piece that gets
-replaced: the output moves from one gray byte per pixel to RGB, so `render`
-and the `ColorType::L8` in `main.rs` change with it.
+Working on **feature 2, "Editable color palette"**, on branch
+`feature/color-palette`. The plan, one commit per step:
+
+1. ✅ `Rgb` with `lerp`
+2. ✅ `Palette` (private `stops`, `new` returns `Result<_, PaletteError>`),
+   `color_at(t)`
+3. ✅ `Palette::color_for(escape, max_iter)` and the `INSIDE` const
+4. ✅ `render` takes `&Palette` and returns RGB bytes; `main` uses a
+   hard-coded 5-stop palette (`.expect`) and saves with `ColorType::Rgb8`.
+   `shade` is removed. There are 23 tests and all pass, and clippy and fmt
+   are clean.
+5. **Next: palette file.** `FromStr` for `Rgb` (hex like `#206bcb`), parse a
+   text file with one color per line, and load a default file at startup.
+   If the default file is missing, fall back to the built-in palette. A
+   file that exists but doesn't parse is an error. `PaletteError` grows
+   variants and gets `Display` and `std::error::Error`; `main` switches to
+   `Result<(), Box<dyn Error>>` so `?` works for palette and image errors.
+6. Command-line flags that override the file (parse `std::env::args` by
+   hand).
+7. A `--palette-file <path>` flag for a custom file.
+
+The user chose this order: the file is the default, flags override it.
+
+Small cleanups to suggest at the start of step 5: `render`'s doc comment
+has a stray comma ("three bytes per pixel, (red,"), `mandelbrot.rs` tests
+are missing a blank line after `fn white()`, and the `.expect` message is
+capitalized (convention is lowercase). These go in their own commit.
 
 Later ideas:
+- Color spacing: the linear `color_for` mapping puts most of the image on
+  the first stop (mostly navy). Revisit with cycling or smooth coloring
+  once the basic features are in; only `color_for` changes.
 - A pre-commit hook running `cargo fmt --check`.
 - A `View` struct to replace the separate `center` and `view_width`
   arguments (needed for feature 3).
@@ -69,12 +92,17 @@ Later ideas:
   - `pixel_to_point(pixel, image_size, center, view_width) -> Complex`: the
     view is a center point plus a width in the complex plane, and the y axis
     is flipped so the imaginary axis points up
-  - `shade(escape, max_iter) -> u8`: gray level. The set is black, fast
-    escapes are white. This is the piece the palette (feature 2) replaces.
-  - `render(image_size, center, view_width, max_iter) -> Vec<u8>`: grayscale
-    buffer, row-major (`py * width + px`)
-- `src/main.rs`: binary entry point. Renders the default view and saves
-  `mandelbrot.png`; returns `image::ImageResult<()>`
+  - `render(image_size, center, view_width, max_iter, &Palette) -> Vec<u8>`:
+    RGB buffer, 3 bytes per pixel, row-major, built by appending
+- `src/palette.rs`:
+  - `Rgb { r, g, b }` (`Copy`, `Eq`), `const fn new`, `lerp(self, other, t)`
+  - `Palette`: evenly spaced stops; `new(Vec<Rgb>) -> Result<Palette,
+    PaletteError>` refuses an empty list; `color_at(t)` clamps `t` to 0..1;
+    `color_for(Option<u32>, max_iter)` maps escape time linearly
+  - `INSIDE`: the color for points in the set (black)
+- `src/main.rs`: binary entry point. Renders the default view with a
+  hard-coded palette and saves `mandelbrot.png`; returns
+  `image::ImageResult<()>`
 - Unit tests live in a `#[cfg(test)] mod tests` at the bottom of each module.
 
 ## Commands
