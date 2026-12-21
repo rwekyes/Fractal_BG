@@ -43,26 +43,17 @@ so explanations should be about **Rust and git**, not the math.
   then delete the branch. To pick up changes from `main`, merge `main` into
   the feature branch. Don't rebase branches that are already pushed.
 
-## Status (last updated 2026-12-19)
+## Status (last updated 2026-12-20)
 
-Working on **feature 1, "Print the Mandelbrot to a file"**, on branch
-`feature/mandelbrot-file` (pushed, in sync with origin).
+**Feature 1, "Print the Mandelbrot to a file", is done** and merged into
+`main` (`cdb95e3`). `cargo run --release` writes a 1920×1080 grayscale
+`mandelbrot.png` (ignored by git) using the `image` crate with only the
+`png` feature. There are 17 tests and all pass, and clippy and fmt are clean.
 
-Done: `Complex`, `escape_time`, `pixel_to_point`, `shade`, `render`. There
-are 17 tests and all pass, and clippy and fmt are clean.
-
-**Next: step 3, writing a PNG.** It's already explained to the user but not
-started. It's two commits:
-1. `cargo add image --no-default-features --features png`, then commit
-   `Cargo.toml` and `Cargo.lock` ("Add image crate for PNG output").
-2. Replace `main.rs`. It returns `image::ImageResult<()>`, renders
-   1920×1080 at center (-0.75, 0), view width 4.2, max_iter 200, and writes
-   `mandelbrot.png` with `image::save_buffer(..., image::ColorType::L8)?`.
-   Add `/mandelbrot.png` to `.gitignore` in the same commit ("Write rendered
-   Mandelbrot to mandelbrot.png").
-
-After that, feature 1 is done. Merge `feature/mandelbrot-file` into `main`
-with `--no-ff`, push, then delete the branch locally and on origin.
+**Next: feature 2, "Editable color palette".** Not started yet. Begin with a
+new `feature/<name>` branch off `main`. `shade` is the piece that gets
+replaced: the output moves from one gray byte per pixel to RGB, so `render`
+and the `ColorType::L8` in `main.rs` change with it.
 
 Later ideas:
 - A pre-commit hook running `cargo fmt --check`.
@@ -82,7 +73,8 @@ Later ideas:
     escapes are white. This is the piece the palette (feature 2) replaces.
   - `render(image_size, center, view_width, max_iter) -> Vec<u8>`: grayscale
     buffer, row-major (`py * width + px`)
-- `src/main.rs`: binary entry point (still a placeholder)
+- `src/main.rs`: binary entry point. Renders the default view and saves
+  `mandelbrot.png`; returns `image::ImageResult<()>`
 - Unit tests live in a `#[cfg(test)] mod tests` at the bottom of each module.
 
 ## Commands
